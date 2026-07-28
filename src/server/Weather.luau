@@ -3,9 +3,9 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local FOG_COLOR = Color3.fromRGB(150, 160, 172)
-local FOG_START = 40
-local FOG_END = 260
+local FOG_COLOR = Color3.fromRGB(96, 106, 122)
+local FOG_START = 30
+local FOG_END = 190
 local WALK_SPEED_MULTIPLIER = 0.8 -- storm slows everyone by 20%
 
 local RAIN_CENTER = Vector3.new(30, 40, 0) -- roughly above the checkpoint run
@@ -23,12 +23,13 @@ local function setupLighting()
 	Lighting.FogColor = FOG_COLOR
 	Lighting.FogStart = FOG_START
 	Lighting.FogEnd = FOG_END
-	-- Overcast storm daylight, not night: dark enough to feel threatening, bright
-	-- enough to actually read the platforms and the water line.
-	Lighting.Ambient = Color3.fromRGB(105, 110, 120)
-	Lighting.OutdoorAmbient = Color3.fromRGB(120, 128, 140)
-	Lighting.Brightness = 2
-	Lighting.ClockTime = 15
+	-- Storm dusk: dark and threatening, but not the midnight that made the deck
+	-- unreadable. The water is lit by its own glowing surface line, not by the sky,
+	-- so the flood stays visible no matter how dark this gets.
+	Lighting.Ambient = Color3.fromRGB(72, 78, 90)
+	Lighting.OutdoorAmbient = Color3.fromRGB(88, 95, 110)
+	Lighting.Brightness = 1.5
+	Lighting.ClockTime = 17.5
 end
 
 local function setupRain()

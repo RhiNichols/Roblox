@@ -36,16 +36,35 @@ risingState.Parent = ReplicatedStorage
 
 local halfHeight = ocean.Size.Y / 2
 
+-- A faintly glowing skin sitting on the surface. The storm is deliberately dark, so the
+-- waterline has to light itself rather than rely on the sky to be readable.
+local surfaceGlow = Instance.new("Part")
+surfaceGlow.Name = "WaterSurfaceGlow"
+surfaceGlow.Anchored = true
+surfaceGlow.CanCollide = false
+surfaceGlow.CanQuery = false
+surfaceGlow.CanTouch = false
+surfaceGlow.Locked = true
+surfaceGlow.Size = Vector3.new(ocean.Size.X, 0.4, ocean.Size.Z)
+surfaceGlow.Material = Enum.Material.Neon
+surfaceGlow.Color = Color3.fromRGB(120, 190, 215)
+surfaceGlow.Transparency = 0.55
+surfaceGlow.Parent = Workspace
+
 local function surfaceToPosition(surfaceY)
 	return Vector3.new(ocean.Position.X, surfaceY - halfHeight, ocean.Position.Z)
 end
 
 local function moveSurfaceTo(surfaceY, duration, easing)
-	local tween = TweenService:Create(
-		ocean,
-		TweenInfo.new(duration, easing or Enum.EasingStyle.Linear),
-		{ Position = surfaceToPosition(surfaceY) }
-	)
+	local info = TweenInfo.new(duration, easing or Enum.EasingStyle.Linear)
+	local tween = TweenService:Create(ocean, info, { Position = surfaceToPosition(surfaceY) })
+
+	TweenService
+		:Create(surfaceGlow, info, {
+			Position = Vector3.new(surfaceGlow.Position.X, surfaceY, surfaceGlow.Position.Z),
+		})
+		:Play()
+
 	tween:Play()
 
 	-- Keep the replicated level roughly in step with the tween so client UI can track it.
@@ -64,6 +83,7 @@ local function moveSurfaceTo(surfaceY, duration, easing)
 end
 
 ocean.Position = surfaceToPosition(WATER_LOW_Y)
+surfaceGlow.Position = Vector3.new(surfaceGlow.Position.X, WATER_LOW_Y, surfaceGlow.Position.Z)
 
 task.spawn(function()
 	while true do

@@ -123,29 +123,22 @@
           "$className": "Part",
           "$properties": {
             "Anchored": true, "CanCollide": false, "Transparency": 1,
-            "Position": [20, 3, 10], "Size": [2, 2, 2]
+            "Position": [20, 6, 10], "Size": [2, 2, 2]
           }
         },
         "Waypoint2": {
           "$className": "Part",
           "$properties": {
             "Anchored": true, "CanCollide": false, "Transparency": 1,
-            "Position": [40, 6, 10], "Size": [2, 2, 2]
+            "Position": [40, 8, 10], "Size": [2, 2, 2]
           }
         },
         "Waypoint3": {
           "$className": "Part",
           "$properties": {
             "Anchored": true, "CanCollide": false, "Transparency": 1,
-            "Position": [30, 4, -10], "Size": [2, 2, 2]
+            "Position": [30, 6, -10], "Size": [2, 2, 2]
           }
-        }
-      },
-      "BadGuy": {
-        "$className": "Part",
-        "$properties": {
-          "Anchored": true, "CanCollide": false, "Color": [0.8, 0.1, 0.1],
-          "Position": [20, 3, 10], "Size": [2, 4, 2], "Shape": "Ball"
         }
       },
       "HideoutPortal": {

@@ -16,18 +16,17 @@ local TRAVEL_SPEED = 12 -- studs per second
 -- a catch always comes with warning. Lightning overrides both and reveals him outright.
 local FADE_FAR = 70
 local FADE_NEAR = 16
-local TRANSPARENCY_FAR = 0.94
-local TRANSPARENCY_NEAR = 0.25
+local HIDE_FAR = 0.94
+local HIDE_NEAR = 0.25
 
-local badGuy = Workspace:FindFirstChild("BadGuy")
 local waypointFolder = Workspace:FindFirstChild("BadGuyWaypoints")
-
-if not badGuy or not waypointFolder then
-	warn(
-		"BadGuy setup skipped: add a 'BadGuy' Part/Model and a 'BadGuyWaypoints' folder (with parts named Waypoint1, Waypoint2, ...) to Workspace."
-	)
+if not waypointFolder then
+	warn("BadGuy setup skipped: no 'BadGuyWaypoints' folder (parts named Waypoint1, Waypoint2, ...) in Workspace.")
 	return true
 end
+
+local badGuy = require(ServerScriptService.Server.BadGuyModel)
+badGuy.Parent = Workspace
 
 local function getPivot()
 	if badGuy:IsA("Model") then
@@ -44,23 +43,27 @@ local function setPivot(cframe)
 	end
 end
 
--- Skip writes below a visible threshold: this runs every Heartbeat and each change
--- replicates to every client.
-local lastTransparency = nil
-local function setTransparency(value)
-	if lastTransparency and math.abs(value - lastTransparency) < 0.02 then
+-- `hide` is how far to fade him out, 0 = fully present, 1 = gone. Each part fades from
+-- its own base transparency so the model keeps its layering: the coat wisps stay fainter
+-- than the coat, and the eyes stay the last thing to disappear.
+-- Writes below a visible threshold are skipped: this runs every Heartbeat and each
+-- change replicates to every client.
+local lastHide = nil
+local function setHidden(hide)
+	if lastHide and math.abs(hide - lastHide) < 0.02 then
 		return
 	end
-	lastTransparency = value
+	lastHide = hide
 
 	if badGuy:IsA("Model") then
 		for _, descendant in badGuy:GetDescendants() do
 			if descendant:IsA("BasePart") then
-				descendant.Transparency = value
+				local base = descendant:GetAttribute("BaseTransparency") or 0
+				descendant.Transparency = base + (1 - base) * hide
 			end
 		end
 	else
-		badGuy.Transparency = value
+		badGuy.Transparency = hide
 	end
 end
 
@@ -118,6 +121,11 @@ local function patrol()
 		return
 	end
 
+	-- Start on the first waypoint. The model is built around the origin, which sits
+	-- inside Checkpoint 1, so without this he would begin the round on top of a player
+	-- and drift across the course on his first move.
+	setPivot(CFrame.new(waypoints[1].part.Position))
+
 	local i = 1
 	while true do
 		local target = waypoints[i].part.Position
@@ -167,10 +175,10 @@ RunService.Heartbeat:Connect(function()
 
 	-- Fade him in as the closest player approaches; lightning reveals him outright.
 	if lightningFlash and lightningFlash.Value then
-		setTransparency(0)
+		setHidden(0)
 	else
 		local alpha = math.clamp((nearest - FADE_NEAR) / (FADE_FAR - FADE_NEAR), 0, 1)
-		setTransparency(TRANSPARENCY_NEAR + (TRANSPARENCY_FAR - TRANSPARENCY_NEAR) * alpha)
+		setHidden(HIDE_NEAR + (HIDE_FAR - HIDE_NEAR) * alpha)
 	end
 end)
 
