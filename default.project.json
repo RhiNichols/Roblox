@@ -48,6 +48,92 @@
             512
           ]
         }
+      },
+      "Checkpoints": {
+        "$className": "Folder",
+        "Checkpoint1": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "Color": [0.2, 0.8, 0.3],
+            "Position": [0, 2, 0], "Size": [8, 1, 8], "Transparency": 0.4
+          }
+        },
+        "Checkpoint2": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "Color": [0.2, 0.8, 0.3],
+            "Position": [20, 2, 0], "Size": [8, 1, 8], "Transparency": 0.4
+          }
+        },
+        "Checkpoint3": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "Color": [0.2, 0.8, 0.3],
+            "Position": [40, 5, 0], "Size": [8, 1, 8], "Transparency": 0.4
+          }
+        },
+        "Checkpoint4": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "Color": [0.9, 0.8, 0.1],
+            "Position": [60, 2, 0], "Size": [8, 1, 8], "Transparency": 0.4
+          }
+        }
+      },
+      "CheckpointRamps": {
+        "$className": "Folder",
+        "Ramp1": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "Color": [0.6, 0.6, 0.6],
+            "Position": [10, 1, 0], "Size": [12, 1, 8]
+          }
+        },
+        "Ramp2": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "Color": [0.6, 0.6, 0.6],
+            "Position": [30, 3, 0], "Size": [12, 1, 8]
+          }
+        },
+        "Ramp3": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "Color": [0.6, 0.6, 0.6],
+            "Position": [50, 3, 0], "Size": [12, 1, 8]
+          }
+        }
+      },
+      "BadGuyWaypoints": {
+        "$className": "Folder",
+        "Waypoint1": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "Transparency": 1,
+            "Position": [20, 3, 10], "Size": [2, 2, 2]
+          }
+        },
+        "Waypoint2": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "Transparency": 1,
+            "Position": [40, 6, 10], "Size": [2, 2, 2]
+          }
+        },
+        "Waypoint3": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "Transparency": 1,
+            "Position": [30, 4, -10], "Size": [2, 2, 2]
+          }
+        }
+      },
+      "BadGuy": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true, "CanCollide": false, "Color": [0.8, 0.1, 0.1],
+          "Position": [20, 3, 10], "Size": [2, 4, 2], "Shape": "Ball"
+        }
       }
     },
     "Lighting": {
