@@ -4,6 +4,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 -- The course generates the checkpoint pads, so it has to exist before we look for them.
 require(ServerScriptService.Server.Course)
+local CharacterTeleport = require(ServerScriptService.Server.CharacterTeleport)
 
 local playerData = {} -- [player] = {index, cframe, runStart, catchesThisRun}
 
@@ -135,6 +136,50 @@ for _, entry in checkpoints do
 		onCheckpointTouched(entry.index, entry.part, total, hit)
 	end)
 end
+
+-- Roblox respawns a dead character at the SpawnLocation and knows nothing about our
+-- checkpoints, so without this every death -- not just a catch or a drowning -- silently
+-- sent the player back to the start of the run. Restoring the checkpoint here covers every
+-- cause of death at once rather than patching each one.
+local function onCharacterAdded(player, character)
+	local data = playerData[player]
+	if not data or not data.cframe then
+		return -- never reached a checkpoint: the default spawn is correct
+	end
+
+	if not character:FindFirstChild("HumanoidRootPart") then
+		character:WaitForChild("HumanoidRootPart", 5)
+	end
+	task.wait() -- let Roblox finish placing them at the spawn before overriding it
+
+	if not character.Parent then
+		return
+	end
+
+	-- If the flood has already claimed their checkpoint, restoring it would drop them
+	-- straight back into the water and start the death loop over.
+	local ocean = Workspace:FindFirstChild("Ocean")
+	local surfaceY = ocean and (ocean.Position.Y + ocean.Size.Y / 2) or -math.huge
+	local destination = data.cframe
+	if data.surfaceY and data.surfaceY <= surfaceY + 1 then
+		destination = Checkpoints.GetRespawnCFrameAboveWater(player, surfaceY)
+	end
+
+	if destination then
+		CharacterTeleport.To(character, destination)
+	end
+end
+
+local function watchRespawns(player)
+	player.CharacterAdded:Connect(function(character)
+		task.spawn(onCharacterAdded, player, character)
+	end)
+end
+
+for _, player in Players:GetPlayers() do
+	watchRespawns(player)
+end
+Players.PlayerAdded:Connect(watchRespawns)
 
 Players.PlayerRemoving:Connect(function(player)
 	playerData[player] = nil

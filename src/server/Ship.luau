@@ -13,6 +13,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Checkpoints = require(ServerScriptService.Server.Checkpoints)
 local Salvage = require(ServerScriptService.Server.Salvage)
+local CharacterTeleport = require(ServerScriptService.Server.CharacterTeleport)
 
 local WATER_RESPAWN_COOLDOWN = 1.5
 
@@ -136,7 +137,7 @@ if ocean then
 
 					local respawnCFrame = Checkpoints.GetRespawnCFrameAboveWater(player, surfaceY)
 					if respawnCFrame then
-						character:PivotTo(respawnCFrame)
+						CharacterTeleport.To(character, respawnCFrame)
 					else
 						local humanoid = character:FindFirstChildOfClass("Humanoid")
 						if humanoid then

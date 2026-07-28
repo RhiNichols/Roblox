@@ -8,6 +8,7 @@ local PlayerProfile = require(ServerScriptService.Server.PlayerProfile)
 local Salvage = require(ServerScriptService.Server.Salvage)
 local Checkpoints = require(ServerScriptService.Server.Checkpoints)
 local Course = require(ServerScriptService.Server.Course)
+local CharacterTeleport = require(ServerScriptService.Server.CharacterTeleport)
 
 local ROOM_SIZE = Vector3.new(24, 0, 24) -- X/Z footprint; Y unused for bounds checks
 local ROOM_SPACING = 60
@@ -115,7 +116,7 @@ local function onPlayerAdded(player)
 	returnPad.Touched:Connect(function(hit)
 		local character = hit.Parent
 		if Players:GetPlayerFromCharacter(character) == player then
-			character:PivotTo(Checkpoints.GetRespawnCFrame(player) or DEFAULT_SPAWN_CFRAME)
+			CharacterTeleport.To(character, Checkpoints.GetRespawnCFrame(player) or DEFAULT_SPAWN_CFRAME)
 		end
 	end)
 end
@@ -147,7 +148,7 @@ if hideoutPortal then
 		local room = player and rooms[player]
 		if room then
 			local entry = room.origin + Vector3.new(0, 3, ROOM_SIZE.Z / 2 - 3)
-			character:PivotTo(CFrame.new(entry))
+			CharacterTeleport.To(character, CFrame.new(entry))
 		end
 	end)
 else

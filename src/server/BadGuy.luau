@@ -43,6 +43,7 @@ local FADE_NEAR = 18
 local HIDE_FAR = 0.94
 
 local badGuy = require(ServerScriptService.Server.BadGuyModel)
+local CharacterTeleport = require(ServerScriptService.Server.CharacterTeleport)
 badGuy.Parent = Workspace
 
 local function getPivot()
@@ -153,7 +154,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 
 		local respawnCFrame = Checkpoints.GetRespawnCFrame(target)
 		if respawnCFrame then
-			target.Character:PivotTo(respawnCFrame)
+			CharacterTeleport.To(target.Character, respawnCFrame)
 		else
 			local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
 			if humanoid then
