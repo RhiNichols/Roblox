@@ -10,6 +10,8 @@ local Checkpoints = require(ServerScriptService.Server.Checkpoints)
 local ROOM_SIZE = Vector3.new(24, 0, 24) -- X/Z footprint; Y unused for bounds checks
 local ROOM_SPACING = 60
 local ROOM_ORIGIN_X = -500
+-- Rooms sit well above the ship so the rising water never floods someone mid-decorating.
+local ROOM_ORIGIN_Y = 300
 local DEFAULT_SPAWN_CFRAME = CFrame.new(0, 5, 0)
 local AUTOSAVE_INTERVAL = 60
 local SAVE_DEBOUNCE = 4 -- seconds after a change before writing, so rapid edits batch into one write
@@ -115,7 +117,7 @@ local function withinRoom(localX, localZ)
 end
 
 local function onPlayerAdded(player)
-	local origin = Vector3.new(ROOM_ORIGIN_X - nextSlot * ROOM_SPACING, 0, 0)
+	local origin = Vector3.new(ROOM_ORIGIN_X - nextSlot * ROOM_SPACING, ROOM_ORIGIN_Y, 0)
 	nextSlot += 1
 
 	local folder, _floor, returnPad = buildRoomGeometry(origin)

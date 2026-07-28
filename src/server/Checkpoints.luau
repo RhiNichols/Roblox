@@ -45,6 +45,7 @@ local function onCheckpointTouched(checkpointIndex, checkpointPart, totalCheckpo
 
 	data.index = checkpointIndex
 	data.cframe = checkpointPart.CFrame + Vector3.new(0, 5, 0)
+	data.surfaceY = checkpointPart.Position.Y + checkpointPart.Size.Y / 2
 
 	if checkpointIndex == 1 then
 		data.runStart = os.clock()
@@ -70,12 +71,39 @@ local function onCheckpointTouched(checkpointIndex, checkpointPart, totalCheckpo
 	end
 end
 
+local checkpoints = getOrderedCheckpoints()
+local total = #checkpoints
+
 local Checkpoints = {}
 
 function Checkpoints.GetRespawnCFrame(player)
 	local data = playerData[player]
 	if data and data.cframe then
 		return data.cframe
+	end
+	return nil
+end
+
+-- Respawn point for a player pulled under by the rising water. Their own checkpoint is
+-- used when it is still above the surface; otherwise they are sent to the highest
+-- checkpoint that is clear of the water, so a flood can never trap them in a drown loop.
+function Checkpoints.GetRespawnCFrameAboveWater(player, waterSurfaceY)
+	local clearance = 1
+	local data = playerData[player]
+	if data and data.cframe and data.surfaceY and data.surfaceY > waterSurfaceY + clearance then
+		return data.cframe
+	end
+
+	local best, bestY = nil, nil
+	for _, entry in checkpoints do
+		local surfaceY = entry.part.Position.Y + entry.part.Size.Y / 2
+		if surfaceY > waterSurfaceY + clearance and (not bestY or surfaceY > bestY) then
+			best, bestY = entry.part, surfaceY
+		end
+	end
+
+	if best then
+		return best.CFrame + Vector3.new(0, 5, 0)
 	end
 	return nil
 end
@@ -91,8 +119,6 @@ function Checkpoints.RegisterCatch(player)
 	end
 end
 
-local checkpoints = getOrderedCheckpoints()
-local total = #checkpoints
 for _, entry in checkpoints do
 	entry.part.Touched:Connect(function(hit)
 		onCheckpointTouched(entry.index, entry.part, total, hit)
