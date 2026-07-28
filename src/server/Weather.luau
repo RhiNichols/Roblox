@@ -13,6 +13,11 @@ local RAIN_RATE = 250
 local RAIN_LIFETIME = NumberRange.new(1.5, 2)
 local RAIN_SPEED = NumberRange.new(60, 70)
 
+local LIGHTNING_MIN_INTERVAL = 15
+local LIGHTNING_MAX_INTERVAL = 30
+local LIGHTNING_FLASH_BRIGHTNESS = 4
+local LIGHTNING_FLASH_DURATION = 0.15
+
 local function setupLighting()
 	Lighting.FogColor = FOG_COLOR
 	Lighting.FogStart = FOG_START
@@ -48,6 +53,39 @@ local function setupRain()
 	emitter.Parent = rainPart
 end
 
+local function setupLightning()
+	local badGuy = Workspace:FindFirstChild("BadGuy")
+	local highlight = nil
+	if badGuy then
+		highlight = Instance.new("Highlight")
+		highlight.FillColor = Color3.fromRGB(255, 230, 150)
+		highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+		highlight.FillTransparency = 0.4
+		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		highlight.Enabled = false
+		highlight.Parent = badGuy
+	end
+
+	task.spawn(function()
+		while true do
+			task.wait(math.random(LIGHTNING_MIN_INTERVAL, LIGHTNING_MAX_INTERVAL))
+
+			local originalBrightness = Lighting.Brightness
+			Lighting.Brightness = LIGHTNING_FLASH_BRIGHTNESS
+			if highlight then
+				highlight.Enabled = true
+			end
+
+			task.wait(LIGHTNING_FLASH_DURATION)
+
+			Lighting.Brightness = originalBrightness
+			if highlight then
+				highlight.Enabled = false
+			end
+		end
+	end)
+end
+
 local function onCharacterAdded(character)
 	local humanoid = character:WaitForChild("Humanoid")
 	humanoid.WalkSpeed *= WALK_SPEED_MULTIPLIER
@@ -62,6 +100,7 @@ end
 
 setupLighting()
 setupRain()
+setupLightning()
 
 for _, player in Players:GetPlayers() do
 	onPlayerAdded(player)

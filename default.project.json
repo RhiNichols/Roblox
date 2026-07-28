@@ -6,6 +6,15 @@
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
+      },
+      "HideoutRemotes": {
+        "$className": "Folder",
+        "PlaceItem": {
+          "$className": "RemoteEvent"
+        },
+        "RemoveItem": {
+          "$className": "RemoteEvent"
+        }
       }
     },
 
@@ -27,26 +36,29 @@
       "$properties": {
         "FilteringEnabled": true
       },
-      "Baseplate": {
+      "Ocean": {
         "$className": "Part",
         "$properties": {
           "Anchored": true,
-          "Color": [
-            0.38823,
-            0.37254,
-            0.38823
-          ],
+          "CanCollide": false,
+          "Color": [0.09, 0.18, 0.24],
           "Locked": true,
-          "Position": [
-            0,
-            -10,
-            0
-          ],
-          "Size": [
-            512,
-            20,
-            512
-          ]
+          "Material": "Glass",
+          "Transparency": 0.3,
+          "Position": [0, -13, 0],
+          "Size": [2048, 24, 2048]
+        }
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "CanCollide": true,
+          "Color": [0.35, 0.28, 0.2],
+          "Duration": 0,
+          "Neutral": true,
+          "Position": [-12, 0.5, 0],
+          "Size": [8, 1, 8]
         }
       },
       "Checkpoints": {
@@ -133,6 +145,13 @@
         "$properties": {
           "Anchored": true, "CanCollide": false, "Color": [0.8, 0.1, 0.1],
           "Position": [20, 3, 10], "Size": [2, 4, 2], "Shape": "Ball"
+        }
+      },
+      "HideoutPortal": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true, "CanCollide": false, "Color": [0.3, 0.5, 0.9],
+          "Position": [75, 2, 0], "Size": [6, 1, 6], "Transparency": 0.5
         }
       }
     },

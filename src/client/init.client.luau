@@ -1,1 +1,2 @@
-print("Hello world, from client!")
+require(script.HideoutUI)
+require(script.Onboarding)
