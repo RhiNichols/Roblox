@@ -88,11 +88,13 @@ end
 
 function Salvage.Bank(player)
 	local profile = PlayerProfile.Get(player)
-	local carrying = held[player] or 0
-	if not profile or carrying <= 0 then
+	if not profile then
 		return 0
 	end
 
+	-- Paid even on an empty hold: the escape pad advertises the bonus, and completing the
+	-- run is the behaviour worth rewarding regardless of what was collected on the way.
+	local carrying = held[player] or 0
 	local total = carrying + ESCAPE_BONUS
 	profile.salvage += total
 	PlayerProfile.MarkDirty(player)
@@ -195,6 +197,27 @@ if Course.EscapePad then
 		Salvage.Bank(player)
 	end)
 end
+
+-- Created on join rather than lazily on first crate pickup. It used to be built by the
+-- first setHold call, which meant a player who did not reach a crate within 15 seconds hit
+-- the WaitForChild timeout in Leaderstats and their leaderboard Salvage silently stopped
+-- updating for the rest of the session.
+local function onPlayerAdded(player)
+	PlayerProfile.WaitFor(player)
+	if not player.Parent then
+		return
+	end
+	stateFolder(player)
+	setHold(player, 0)
+	syncBanked(player)
+end
+
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+Players.PlayerAdded:Connect(function(player)
+	task.spawn(onPlayerAdded, player)
+end)
 
 Players.PlayerRemoving:Connect(function(player)
 	held[player] = nil

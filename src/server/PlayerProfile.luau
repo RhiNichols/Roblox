@@ -18,10 +18,56 @@ local profiles = {} -- [player] = profile table
 local dirty = {}
 local saveQueued = {}
 
+local PROFILE_VERSION = 2
+
 local PlayerProfile = {}
 
 local function blankProfile()
-	return { salvage = 0, placements = {} }
+	return {
+		version = PROFILE_VERSION,
+		salvage = 0,
+		placements = {},
+		tier = 1, -- index into ShipTiers; 1 is the starting raft
+		firstRunDone = false,
+		stats = {},
+		daily = {},
+	}
+end
+
+-- Rebuilt field by field rather than by copying the stored table, so a value that somehow
+-- got saved with the wrong type cannot poison the live profile.
+--
+-- EVERY field in blankProfile() must be read here. A field added to blankProfile() but not
+-- to this function comes back nil for every existing player, and the first arithmetic on it
+-- throws. This is the highest-risk function in the codebase.
+local function coerce(raw)
+	if type(raw) ~= "table" then
+		return blankProfile()
+	end
+
+	local profile = blankProfile()
+	profile.salvage = tonumber(raw.salvage) or 0
+	profile.placements = type(raw.placements) == "table" and raw.placements or {}
+	profile.tier = tonumber(raw.tier) or 1
+	profile.stats = type(raw.stats) == "table" and raw.stats or {}
+	profile.daily = type(raw.daily) == "table" and raw.daily or {}
+
+	if type(raw.firstRunDone) == "boolean" then
+		profile.firstRunDone = raw.firstRunDone
+	else
+		-- v1 had no such flag. Anyone holding banked salvage escaped at least once under v1,
+		-- so they have earned their ship and should not be sent through first-run handling.
+		profile.firstRunDone = profile.salvage > 0
+	end
+
+	profile.version = PROFILE_VERSION
+	return profile
+end
+
+-- The DataStore name never changes; the version lives inside the value. Bumping the store
+-- name would orphan every profile already saved.
+function PlayerProfile.Migrate(raw)
+	return coerce(raw)
 end
 
 function PlayerProfile.Load(player)
@@ -29,21 +75,17 @@ function PlayerProfile.Load(player)
 		return store:GetAsync("Player_" .. player.UserId)
 	end)
 
-	local profile
-	if success and type(result) == "table" then
-		profile = {
-			salvage = tonumber(result.salvage) or 0,
-			placements = type(result.placements) == "table" and result.placements or {},
-		}
-	else
-		if not success then
-			warn("PlayerProfile: load failed for " .. player.Name .. ": " .. tostring(result))
-		end
-		profile = blankProfile()
+	if not success then
+		warn("PlayerProfile: load failed for " .. player.Name .. ": " .. tostring(result))
+		-- Deliberately NOT a blank profile marked dirty: saving over a failed read would
+		-- wipe real progress. A blank profile is served, but nothing marks it dirty here,
+		-- so an untouched session cannot overwrite what is stored.
+		profiles[player] = blankProfile()
+		return profiles[player]
 	end
 
-	profiles[player] = profile
-	return profile
+	profiles[player] = PlayerProfile.Migrate(result)
+	return profiles[player]
 end
 
 function PlayerProfile.Get(player)
