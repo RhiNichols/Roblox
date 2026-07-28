@@ -18,12 +18,14 @@ local WATER_RESPAWN_COOLDOWN = 1.5
 
 local SHIP_MIN_X = -34
 local SHIP_MAX_X = 262 -- must stay clear of Course.EndX; the run ends at x ~249
-local HOLD_HALF_Z = 8 -- open span the course crosses
-local WALKWAY_OUTER_Z = 13
+local HOLD_HALF_Z = 13 -- inner face of the hold walls
 local DECK_TOP_Y = 0
 local HULL_BOTTOM_Y = -14
-
-local RAIL_HEIGHT = 3.5
+-- Hold walls run high on purpose. An earlier version had waist-high railings on top of
+-- walkable side decks, which let players simply stroll the length of the ship and skip the
+-- whole course. Max jump apex is ~6.4 studs, and the highest platform is y=10, so a wall
+-- top at 20 cannot be reached from anywhere on the run.
+local HOLD_WALL_TOP_Y = 20
 local MAST_HEIGHT = 38
 local MAST_POSITIONS = { -10, 70, 150, 220 }
 
@@ -33,8 +35,6 @@ local WOOD_LIGHT = Color3.fromRGB(128, 96, 66)
 
 local shipLength = SHIP_MAX_X - SHIP_MIN_X
 local shipCenterX = (SHIP_MIN_X + SHIP_MAX_X) / 2
-local walkwayWidth = WALKWAY_OUTER_Z - HOLD_HALF_Z
-local walkwayCenterZ = (WALKWAY_OUTER_Z + HOLD_HALF_Z) / 2
 
 local ship = Instance.new("Folder")
 ship.Name = "Ship"
@@ -54,44 +54,22 @@ local function part(name, size, position, color, material)
 end
 
 for _, sign in { 1, -1 } do
-	-- Side walkway: the only continuous footing, so players who bail out of the course
-	-- have somewhere to stand, but have to re-enter the run to make progress.
+	-- One continuous wall from the keel to well above the run. There is deliberately no
+	-- ledge at deck height: the course platforms are the only footing across the hold.
 	part(
-		"Walkway",
-		Vector3.new(shipLength, 1, walkwayWidth),
-		Vector3.new(shipCenterX, DECK_TOP_Y - 0.5, sign * walkwayCenterZ),
-		WOOD_MID,
-		Enum.Material.WoodPlanks
-	)
-
-	-- Outer hull wall, running down to the waterline.
-	part(
-		"HullSide",
-		Vector3.new(shipLength, DECK_TOP_Y - HULL_BOTTOM_Y, 1.5),
-		Vector3.new(shipCenterX, (DECK_TOP_Y + HULL_BOTTOM_Y) / 2, sign * WALKWAY_OUTER_Z),
+		"HoldWall",
+		Vector3.new(shipLength, HOLD_WALL_TOP_Y - HULL_BOTTOM_Y, 1.5),
+		Vector3.new(shipCenterX, (HOLD_WALL_TOP_Y + HULL_BOTTOM_Y) / 2, sign * HOLD_HALF_Z),
 		WOOD_DARK
-	)
-
-	part(
-		"Railing",
-		Vector3.new(shipLength, RAIL_HEIGHT, 0.6),
-		Vector3.new(shipCenterX, DECK_TOP_Y + RAIL_HEIGHT / 2, sign * WALKWAY_OUTER_Z),
-		WOOD_LIGHT
 	)
 end
 
 for _, x in { SHIP_MIN_X, SHIP_MAX_X } do
 	part(
 		"HullCap",
-		Vector3.new(1.5, DECK_TOP_Y - HULL_BOTTOM_Y, WALKWAY_OUTER_Z * 2),
-		Vector3.new(x, (DECK_TOP_Y + HULL_BOTTOM_Y) / 2, 0),
+		Vector3.new(1.5, HOLD_WALL_TOP_Y - HULL_BOTTOM_Y, HOLD_HALF_Z * 2),
+		Vector3.new(x, (HOLD_WALL_TOP_Y + HULL_BOTTOM_Y) / 2, 0),
 		WOOD_DARK
-	)
-	part(
-		"EndRailing",
-		Vector3.new(0.6, RAIL_HEIGHT, WALKWAY_OUTER_Z * 2),
-		Vector3.new(x, DECK_TOP_Y + RAIL_HEIGHT / 2, 0),
-		WOOD_LIGHT
 	)
 end
 
@@ -101,7 +79,7 @@ for index, x in MAST_POSITIONS do
 		local mast = part(
 			"Mast" .. index,
 			Vector3.new(MAST_HEIGHT, 2, 2),
-			Vector3.new(x, DECK_TOP_Y + MAST_HEIGHT / 2, sign * (WALKWAY_OUTER_Z - 2)),
+			Vector3.new(x, DECK_TOP_Y + MAST_HEIGHT / 2, sign * (HOLD_HALF_Z - 2)),
 			WOOD_DARK
 		)
 		mast.Shape = Enum.PartType.Cylinder
@@ -110,39 +88,29 @@ for index, x in MAST_POSITIONS do
 		part(
 			"Spar" .. index,
 			Vector3.new(1, 1, 9),
-			Vector3.new(x, DECK_TOP_Y + MAST_HEIGHT - 7, sign * (WALKWAY_OUTER_Z - 2)),
+			Vector3.new(x, DECK_TOP_Y + MAST_HEIGHT - 7, sign * (HOLD_HALF_Z - 2)),
 			WOOD_LIGHT
 		)
 	end
 end
 
--- Raised forecastle at the bow: the run starts here, and it is deliberately above the
--- flood ceiling so a drowned player always has dry ground to return to.
+-- Raised forecastle at the bow: the run starts here. Its surface sits above the flood
+-- ceiling so a player with no dry checkpoint behind them always has somewhere to return to.
 part(
 	"Forecastle",
-	Vector3.new(26, 1, WALKWAY_OUTER_Z * 2 - 2),
-	Vector3.new(SHIP_MIN_X + 14, 12, 0),
+	Vector3.new(18, 1, HOLD_HALF_Z * 2 - 3),
+	Vector3.new(-24, 6, 0),
 	WOOD_MID,
 	Enum.Material.WoodPlanks
 )
-for _, sign in { 1, -1 } do
-	part(
-		"ForecastleRail",
-		Vector3.new(26, RAIL_HEIGHT, 0.6),
-		Vector3.new(SHIP_MIN_X + 14, 12.5 + RAIL_HEIGHT / 2, sign * (WALKWAY_OUTER_Z - 1)),
-		WOOD_LIGHT
-	)
-end
--- Stair down from the forecastle into the hold, so the start connects to Checkpoint 1.
-for step = 1, 5 do
-	part(
-		"ForecastleStep" .. step,
-		Vector3.new(4, 1, 8),
-		Vector3.new(SHIP_MIN_X + 27 + step * 4, 12 - step * 2, 0),
-		WOOD_MID,
-		Enum.Material.WoodPlanks
-	)
-end
+-- Single step bridging the forecastle down onto Checkpoint 1.
+part(
+	"ForecastleStep",
+	Vector3.new(4, 1, 10),
+	Vector3.new(-12, 4, 0),
+	WOOD_MID,
+	Enum.Material.WoodPlanks
+)
 
 ship.Parent = Workspace
 
