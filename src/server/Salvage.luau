@@ -65,7 +65,16 @@ function Salvage.GetBanked(player)
 	return profile and profile.salvage or 0
 end
 
-function Salvage.Spend(player, amount)
+-- `reason` is whitelisted on purpose. Every loss path in the game operates on the
+-- in-memory `held` table; this is the only function that can decrease the banked ledger,
+-- and adding a new reason is a visible, deliberate act rather than something a failure
+-- path can drift into. That is what makes "banked salvage is never lost" structural
+-- rather than a convention.
+local SPEND_REASONS = { decor = true, tier = true }
+
+function Salvage.Spend(player, amount, reason)
+	assert(SPEND_REASONS[reason], "Salvage.Spend needs a whitelisted reason, got: " .. tostring(reason))
+
 	local profile = PlayerProfile.Get(player)
 	if not profile or amount <= 0 or profile.salvage < amount then
 		return false

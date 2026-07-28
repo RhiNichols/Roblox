@@ -13,7 +13,8 @@ require(ServerScriptService.Server.Wreck)
 require(ServerScriptService.Server.RisingWater)
 require(ServerScriptService.Server.Weather)
 require(ServerScriptService.Server.BadGuy)
-require(ServerScriptService.Server.Hideout)
+require(ServerScriptService.Server.PlayerShip)
+require(ServerScriptService.Server.Decor)
 require(ServerScriptService.Server.Drowning)
 
 return nil

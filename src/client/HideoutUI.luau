@@ -129,8 +129,27 @@ toggleButton.MouseButton1Click:Connect(function()
 	end
 end)
 
-local function findOwnFolder()
-	return Workspace:FindFirstChild(player.Name .. "_Hideout")
+local function findOwnShip()
+	return Workspace:FindFirstChild(player.Name .. "_Ship")
+end
+
+-- Walkable deck plates across every built tier. Only folders named "Deck" count, which is
+-- what keeps hull, masts and the ghosted next-tier preview from being placeable surfaces.
+local function deckParts()
+	local ship = findOwnShip()
+	if not ship then
+		return {}
+	end
+	local parts = {}
+	for _, tierFolder in ship:GetChildren() do
+		local deck = tierFolder:IsA("Folder") and tierFolder:FindFirstChild("Deck")
+		if deck then
+			for _, plate in deck:GetChildren() do
+				table.insert(parts, plate)
+			end
+		end
+	end
+	return parts
 end
 
 -- GetMouseLocation() excludes the top-bar GUI inset, so add it back before converting to a viewport ray.
@@ -149,20 +168,20 @@ local function raycastInclude(instances)
 end
 
 local function raycastFloor()
-	local folder = findOwnFolder()
-	local floor = folder and folder:FindFirstChild("Floor")
-	if not floor then
+	local parts = deckParts()
+	if #parts == 0 then
 		return nil
 	end
-	return raycastInclude({ floor })
+	return raycastInclude(parts)
 end
 
 local function raycastPlacedItem()
-	local folder = findOwnFolder()
-	if not folder then
+	local ship = findOwnShip()
+	local decor = ship and ship:FindFirstChild("Decor")
+	if not decor then
 		return nil
 	end
-	local result = raycastInclude(folder:GetChildren())
+	local result = raycastInclude(decor:GetChildren())
 	if result and result.Instance:GetAttribute("PlacementIndex") then
 		return result.Instance
 	end
@@ -175,7 +194,8 @@ local function updateGhost()
 	end
 	local result = raycastFloor()
 	if result then
-		-- result.Position is already the floor's top surface (origin.Y + 0.5), matching the server's placement math
+		-- result.Position is the deck's top surface, which is the ship-local origin plane --
+		-- the same plane the server seats items on, so preview and result agree.
 		local position = result.Position + Vector3.new(0, selectedItem.size.Y / 2, 0)
 		ghostPart.CFrame = CFrame.new(position) * CFrame.Angles(0, math.rad(rotation), 0)
 	end
