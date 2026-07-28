@@ -6,7 +6,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local FOG_COLOR = Color3.fromRGB(96, 106, 122)
 local FOG_START = 30
 local FOG_END = 190
-local WALK_SPEED_MULTIPLIER = 0.8 -- storm slows everyone by 20%
+-- Base speed is 20 (set on StarterPlayer) so the storm penalty lands on 16, the engine
+-- default. Jump distance is linear in WalkSpeed, so the old 16 -> 12.8 quietly cut every
+-- jump by 20% and made normal-looking gaps unclearable. Flood Escape 2 raises speed to 20
+-- for the same reason.
+local STORM_WALK_SPEED = 16
 
 local RAIN_CENTER = Vector3.new(30, 40, 0) -- roughly above the checkpoint run
 local RAIN_AREA_SIZE = Vector3.new(100, 1, 100)
@@ -84,7 +88,9 @@ end
 
 local function onCharacterAdded(character)
 	local humanoid = character:WaitForChild("Humanoid")
-	humanoid.WalkSpeed *= WALK_SPEED_MULTIPLIER
+	-- Absolute, not a multiplier: a multiply compounds if this ever runs twice on the
+	-- same humanoid (16 -> 12.8 -> 10.24) and silently wrecks the jump budget.
+	humanoid.WalkSpeed = STORM_WALK_SPEED
 end
 
 local function onPlayerAdded(player)

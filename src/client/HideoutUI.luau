@@ -98,7 +98,7 @@ end
 for _, itemDef in HideoutItems.All do
 	local button = Instance.new("TextButton")
 	button.Size = UDim2.new(1, 0, 0, ROW_HEIGHT)
-	button.Text = itemDef.name
+	button.Text = string.format("%s  ·  %d", itemDef.name, itemDef.cost or 0)
 	button.Font = Enum.Font.Gotham
 	button.TextSize = 16
 	button.BackgroundColor3 = Color3.fromRGB(55, 55, 65)

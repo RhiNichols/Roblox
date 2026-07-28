@@ -1,53 +1,62 @@
+-- The ghost captain: the game's central threat, so he pursues rather than patrols.
+--
+-- Speed is banded by distance instead of being constant. The important band is the mercy
+-- floor: inside 35 studs he is slightly SLOWER than the player, which guarantees that
+-- someone executing well can always pull away. That is what makes a catch feel earned
+-- rather than arbitrary. Far away he is slightly faster, so he reels in a dawdling player
+-- from off-screen without ever being visibly rubber-banded.
+--
+-- Chase games tune the pursuer's speed to how much counterplay the player has: Dead by
+-- Daylight's killer is +15% because survivors have pallets and loops, while Piggy's bot is
+-- -12% because the player can only run. An escape obby gives almost no counterplay, so
+-- parity-or-below is correct.
+
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Checkpoints = require(ServerScriptService.Server.Checkpoints)
+local Course = require(ServerScriptService.Server.Course)
+local Salvage = require(ServerScriptService.Server.Salvage)
 
-local CATCH_RADIUS = 6
+local PLAYER_SPEED = 16 -- must match Weather.STORM_WALK_SPEED
+
+local FAR_BAND = 90 -- beyond this he closes faster than the player
+local NEAR_BAND = 35 -- inside this he is slower, so good play always escapes
+local SPEED_FAR = PLAYER_SPEED * 1.15
+local SPEED_MID = PLAYER_SPEED * 1.00
+local SPEED_NEAR = PLAYER_SPEED * 0.95
+
+local HOVER_HEIGHT = 4 -- he floats above the platform the player is standing on
+local CATCH_RADIUS = 5.5
 local CATCH_COOLDOWN = 2
-local TRAVEL_SPEED = 12 -- studs per second
+local RESPAWN_SETBACK = 90 -- how far he is pushed back after a catch
+local SPAWN_GRACE = 2.5 -- invulnerability after a catch or a respawn
 
--- He hides in the storm rather than in darkness, so the course itself can stay lit.
--- Beyond FADE_FAR he is all but invisible; inside FADE_NEAR he is clearly readable, so
--- a catch always comes with warning. Lightning overrides both and reveals him outright.
-local FADE_FAR = 70
-local FADE_NEAR = 16
+-- Visibility: he hides in the storm rather than in darkness, so the course itself can stay
+-- lit. Beyond FADE_FAR he is all but invisible; by FADE_NEAR he is fully readable, so a
+-- catch always carries warning. Lightning overrides both and reveals him outright.
+local FADE_FAR = 80
+local FADE_NEAR = 18
 local HIDE_FAR = 0.94
-local HIDE_NEAR = 0.25
-
-local waypointFolder = Workspace:FindFirstChild("BadGuyWaypoints")
-if not waypointFolder then
-	warn("BadGuy setup skipped: no 'BadGuyWaypoints' folder (parts named Waypoint1, Waypoint2, ...) in Workspace.")
-	return true
-end
 
 local badGuy = require(ServerScriptService.Server.BadGuyModel)
 badGuy.Parent = Workspace
 
 local function getPivot()
-	if badGuy:IsA("Model") then
-		return badGuy:GetPivot()
-	end
-	return badGuy.CFrame
+	return badGuy:GetPivot()
 end
 
 local function setPivot(cframe)
-	if badGuy:IsA("Model") then
-		badGuy:PivotTo(cframe)
-	else
-		badGuy.CFrame = cframe
-	end
+	badGuy:PivotTo(cframe)
 end
 
--- `hide` is how far to fade him out, 0 = fully present, 1 = gone. Each part fades from
--- its own base transparency so the model keeps its layering: the coat wisps stay fainter
--- than the coat, and the eyes stay the last thing to disappear.
--- Writes below a visible threshold are skipped: this runs every Heartbeat and each
--- change replicates to every client.
+-- `hide` is how far to fade him out: 0 present, 1 gone. Each part fades from its own base
+-- transparency so the model keeps its layering -- wisps stay fainter than the coat, and the
+-- eyes are the last thing to disappear. Writes below a visible threshold are skipped since
+-- this runs every frame and each change replicates to every client.
 local lastHide = nil
 local function setHidden(hide)
 	if lastHide and math.abs(hide - lastHide) < 0.02 then
@@ -55,15 +64,11 @@ local function setHidden(hide)
 	end
 	lastHide = hide
 
-	if badGuy:IsA("Model") then
-		for _, descendant in badGuy:GetDescendants() do
-			if descendant:IsA("BasePart") then
-				local base = descendant:GetAttribute("BaseTransparency") or 0
-				descendant.Transparency = base + (1 - base) * hide
-			end
+	for _, descendant in badGuy:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			local base = descendant:GetAttribute("BaseTransparency") or 0
+			descendant.Transparency = base + (1 - base) * hide
 		end
-	else
-		badGuy.Transparency = hide
 	end
 end
 
@@ -85,103 +90,93 @@ else
 	warn("BadGuy: LightningFlash flag missing — the lightning reveal will not fire.")
 end
 
-local function getOrderedWaypoints()
-	local points = {}
-	for _, child in waypointFolder:GetChildren() do
-		local n = tonumber(child.Name:match("^Waypoint(%d+)$"))
-		if n then
-			table.insert(points, { index = n, part = child })
-		end
-	end
-	table.sort(points, function(a, b)
-		return a.index < b.index
-	end)
-	return points
-end
+local START_CFRAME = CFrame.new(Course.StartX - 40, 8, 0)
+setPivot(START_CFRAME)
 
-local function tweenTo(targetPosition, duration)
-	local proxy = Instance.new("CFrameValue")
-	proxy.Value = getPivot()
-	local connection = proxy.Changed:Connect(setPivot)
+local grace = {} -- [player] = os.clock() until which they cannot be caught
 
-	local tween = TweenService:Create(proxy, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
-		Value = CFrame.new(targetPosition),
-	})
-	tween:Play()
-	tween.Completed:Wait()
-
-	connection:Disconnect()
-	proxy:Destroy()
-end
-
-local function patrol()
-	local waypoints = getOrderedWaypoints()
-	if #waypoints < 2 then
-		warn("BadGuyWaypoints needs at least 2 parts named Waypoint1, Waypoint2, ...")
-		return
-	end
-
-	-- Start on the first waypoint. The model is built around the origin, which sits
-	-- inside Checkpoint 1, so without this he would begin the round on top of a player
-	-- and drift across the course on his first move.
-	setPivot(CFrame.new(waypoints[1].part.Position))
-
-	local i = 1
-	while true do
-		local target = waypoints[i].part.Position
-		local distance = (getPivot().Position - target).Magnitude
-		local duration = math.max(distance / TRAVEL_SPEED, 0.1)
-
-		tweenTo(target, duration)
-
-		i = (i % #waypoints) + 1
-	end
-end
-
-local cooldowns = {} -- [player] = os.clock() when catchable again
-
-RunService.Heartbeat:Connect(function()
-	local badGuyPosition = getPivot().Position
-	local nearest = math.huge
-
+-- Chase whoever is furthest along the run: the leader sets the pace, and it stops him
+-- fixating on a player who has given up and is standing on the side walkway.
+local function pickTarget()
+	local best, bestX = nil, -math.huge
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if root then
-			local distance = (root.Position - badGuyPosition).Magnitude
-			if distance < nearest then
-				nearest = distance
-			end
-
-			local onCooldown = cooldowns[player] and os.clock() < cooldowns[player]
-			if not onCooldown then
-				if distance <= CATCH_RADIUS then
-					cooldowns[player] = os.clock() + CATCH_COOLDOWN
-					Checkpoints.RegisterCatch(player)
-
-					local respawnCFrame = Checkpoints.GetRespawnCFrame(player)
-					if respawnCFrame then
-						character:PivotTo(respawnCFrame)
-					else
-						local humanoid = character:FindFirstChildOfClass("Humanoid")
-						if humanoid then
-							humanoid.Health = 0 -- no checkpoint touched yet: fall back to normal respawn
-						end
-					end
-				end
-			end
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if root and humanoid and humanoid.Health > 0 and root.Position.X > bestX then
+			best, bestX = player, root.Position.X
 		end
 	end
+	return best
+end
 
-	-- Fade him in as the closest player approaches; lightning reveals him outright.
+local function speedFor(distance)
+	if distance > FAR_BAND then
+		return SPEED_FAR
+	elseif distance > NEAR_BAND then
+		return SPEED_MID
+	end
+	return SPEED_NEAR
+end
+
+RunService.Heartbeat:Connect(function(deltaTime)
+	local now = os.clock()
+	local target = pickTarget()
+
+	if not target then
+		setHidden(HIDE_FAR)
+		return
+	end
+
+	local root = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+
+	local here = getPivot().Position
+	local goal = root.Position + Vector3.new(0, HOVER_HEIGHT, 0)
+	local toGoal = goal - here
+	local distance = toGoal.Magnitude
+
+	if distance > 0.5 then
+		local step = math.min(speedFor(distance) * deltaTime, distance)
+		local nextPosition = here + toGoal.Unit * step
+		-- Face the player, so the model reads as hunting rather than drifting.
+		setPivot(CFrame.lookAt(nextPosition, Vector3.new(goal.X, nextPosition.Y, goal.Z)))
+	end
+
+	if distance <= CATCH_RADIUS and (not grace[target] or now >= grace[target]) then
+		grace[target] = now + math.max(CATCH_COOLDOWN, SPAWN_GRACE)
+
+		Checkpoints.RegisterCatch(target)
+		Salvage.DropOnCatch(target)
+
+		local respawnCFrame = Checkpoints.GetRespawnCFrame(target)
+		if respawnCFrame then
+			target.Character:PivotTo(respawnCFrame)
+		else
+			local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid.Health = 0
+			end
+		end
+
+		-- Push him back off the respawn point. Without this he keeps hovering over the
+		-- checkpoint and re-catches the player the instant their grace period ends.
+		local reset = (respawnCFrame and respawnCFrame.Position or here) - Vector3.new(RESPAWN_SETBACK, 0, 0)
+		setPivot(CFrame.new(reset + Vector3.new(0, HOVER_HEIGHT, 0)))
+	end
+
 	if lightningFlash and lightningFlash.Value then
 		setHidden(0)
 	else
-		local alpha = math.clamp((nearest - FADE_NEAR) / (FADE_FAR - FADE_NEAR), 0, 1)
-		setHidden(HIDE_NEAR + (HIDE_FAR - HIDE_NEAR) * alpha)
+		local alpha = math.clamp((distance - FADE_NEAR) / (FADE_FAR - FADE_NEAR), 0, 1)
+		setHidden(HIDE_FAR * alpha)
 	end
 end)
 
-task.spawn(patrol)
+Players.PlayerRemoving:Connect(function(player)
+	grace[player] = nil
+end)
 
 return true

@@ -70,18 +70,38 @@ Not luck — **update cadence + marketing.** Successful small devs ship a minima
 
 ---
 
-## 🚢 Current concept (in progress) — Sinking Ship Escape
+## 🚢 Current concept — Salvage the Wreck (re-weighted 2026-07-28)
 
-- **Theme:** sinking ship — storm at sea
-- **Core loop:** escape obby with a bad guy (ghost captain / sea monster / mutineer) hunting you
-- **Weather = the setting, not a bolt-on:** rain/fog reduce visibility, rising water doubles as the escape mechanic (Flood Escape-style), lightning flashes briefly reveal the bad guy's position
-- **Leaderboard:** fastest clean run (no catches) + fewest catches as a secondary metric. Getting caught = time/checkpoint penalty, not full restart (keeps tension without punishing hard enough to drive players off)
-- **Hideout/building:** your cabin or life raft, decorate between escape attempts — proven monetization (Adopt Me/Bloxburg pattern), also fixes obbies' weak retention (short sessions) by giving players a reason to stick around even after a bad run
+**The pivot:** originally this was an escape obby with a hideout bolted on. That was backwards.
+The obby part is *not* differentiated — rising water is Flood Escape 2's, the chase is
+DOORS/Piggy's, and both are done better by teams with years of content. The unusual thing
+was always the hideout. So the emphasis flipped.
 
-**Build order:**
-1. v1 — ship theme + obby stages + bad guy (simple waypoint patrol + proximity catch, no real AI needed)
-2. Update 2 — storm/weather system (Lighting service fog + rain particles + WalkSpeed penalty)
-3. Update 3 — cabin/hideout building (inventory + placement UI + save per player)
+- **Core loop:** run the sinking wreck → grab salvage → escape with it → spend salvage
+  rebuilding and decorating your *own* ship → repeat for better hauls
+- **The obby is the earning minigame**, not the game. ~8 tight stages, ~2.5 min a run.
+- **Your ship is the game** — the progression, the status symbol, and the reason to come back
+- **Theme:** storm at sea. Rain/fog cut visibility; rising water is the run timer; a ghost
+  captain hunts you; lightning flashes reveal his position
+- **Failure still pays.** A bad run banks a smaller haul rather than nothing — this is the
+  single biggest retention fix available, because dying is never wasted time
+- **Monetization:** cosmetic decor + VIP perks only. Never pay-to-win. The build-your-ship
+  loop monetizes organically, which is exactly the design philosophy already committed to.
+
+**Why this direction (evidence, 2026-07-28 research):**
+- Obby is the **worst-retaining genre on Roblox** — plan for **8–12% D1**, not the 20–40%
+  that uncited SEO blogs claim
+- Only **~4–5% of players ever finish** an obby, regardless of its length
+- Session length **13–24 min** is where both retention *and* revenue peak (InvestGame 2025
+  Roblox Benchmark Report) — a 2.5 min run means 5–10 runs per visit, which is the shape we want
+- **Escape Running Head** — a chase-escape game with only **12 stages** — has 2.96B visits.
+  Stage count is not the lever; per-stage quality is.
+- This repo's own earlier research already flagged **simulator/grind-upgrade-collect as the
+  most consistently profitable genre**, and listed "Chill Obby + Cosmetic Grind" as a candidate
+
+**Status:** systems built and working — checkpoints, ghost captain chase, storm, rising water,
+hideout with DataStore persistence. **The course itself is still placeholder** (4 flat
+platforms) and the salvage economy is not built yet. Those are the next two jobs.
 
 ## 💡 Backlog ideas (later, not now)
 - **Gravity-flip obby** (upside-down platforming) — genuinely fun genre, but hard to execute well. Watched Oliver play one and it didn't hold his attention — likely culprit is camera/control confusion when gravity flips (disorienting camera spins, or controls that feel broken). If built later: keep gravity-flip bursts short (a few seconds), keep controls relative to the player's view, not the world. Needs real physics/camera work — a notch harder than the ship game, so it's a "someday" project, not a first or second ship.

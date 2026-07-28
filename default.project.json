@@ -2,7 +2,6 @@
   "name": "SinkingShipEscape",
   "tree": {
     "$className": "DataModel",
-
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
@@ -17,21 +16,22 @@
         }
       }
     },
-
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
       }
     },
-
     "StarterPlayer": {
+      "$properties": {
+        "CharacterWalkSpeed": 20,
+        "CharacterJumpPower": 50
+      },
       "StarterPlayerScripts": {
         "Client": {
           "$path": "src/client"
         }
       }
     },
-
     "Workspace": {
       "$properties": {
         "FilteringEnabled": true
@@ -41,13 +41,25 @@
         "$properties": {
           "Anchored": true,
           "CanCollide": false,
-          "Color": [0.22, 0.42, 0.5],
+          "Color": [
+            0.22,
+            0.42,
+            0.5
+          ],
           "Locked": true,
           "Material": "Glass",
           "Reflectance": 0.25,
           "Transparency": 0.45,
-          "Position": [0, -13, 0],
-          "Size": [2048, 24, 2048]
+          "Position": [
+            0,
+            -13,
+            0
+          ],
+          "Size": [
+            2048,
+            24,
+            2048
+          ]
         }
       },
       "SpawnLocation": {
@@ -55,97 +67,23 @@
         "$properties": {
           "Anchored": true,
           "CanCollide": true,
-          "Color": [0.35, 0.28, 0.2],
+          "Color": [
+            0.35,
+            0.28,
+            0.2
+          ],
           "Duration": 0,
           "Neutral": true,
-          "Position": [-12, 0.5, 0],
-          "Size": [8, 1, 8]
-        }
-      },
-      "Checkpoints": {
-        "$className": "Folder",
-        "Checkpoint1": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true, "CanCollide": false, "Color": [0.2, 0.8, 0.3],
-            "Position": [0, 2, 0], "Size": [8, 1, 8], "Transparency": 0.4
-          }
-        },
-        "Checkpoint2": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true, "CanCollide": false, "Color": [0.2, 0.8, 0.3],
-            "Position": [20, 2, 0], "Size": [8, 1, 8], "Transparency": 0.4
-          }
-        },
-        "Checkpoint3": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true, "CanCollide": false, "Color": [0.2, 0.8, 0.3],
-            "Position": [40, 5, 0], "Size": [8, 1, 8], "Transparency": 0.4
-          }
-        },
-        "Checkpoint4": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true, "CanCollide": false, "Color": [0.9, 0.8, 0.1],
-            "Position": [60, 2, 0], "Size": [8, 1, 8], "Transparency": 0.4
-          }
-        }
-      },
-      "CheckpointRamps": {
-        "$className": "Folder",
-        "Ramp1": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true, "Color": [0.6, 0.6, 0.6],
-            "Position": [10, 1, 0], "Size": [12, 1, 8]
-          }
-        },
-        "Ramp2": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true, "Color": [0.6, 0.6, 0.6],
-            "Position": [30, 3, 0], "Size": [12, 1, 8]
-          }
-        },
-        "Ramp3": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true, "Color": [0.6, 0.6, 0.6],
-            "Position": [50, 3, 0], "Size": [12, 1, 8]
-          }
-        }
-      },
-      "BadGuyWaypoints": {
-        "$className": "Folder",
-        "Waypoint1": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true, "CanCollide": false, "Transparency": 1,
-            "Position": [20, 6, 10], "Size": [2, 2, 2]
-          }
-        },
-        "Waypoint2": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true, "CanCollide": false, "Transparency": 1,
-            "Position": [40, 8, 10], "Size": [2, 2, 2]
-          }
-        },
-        "Waypoint3": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true, "CanCollide": false, "Transparency": 1,
-            "Position": [30, 6, -10], "Size": [2, 2, 2]
-          }
-        }
-      },
-      "HideoutPortal": {
-        "$className": "Part",
-        "$properties": {
-          "Anchored": true, "CanCollide": false, "Color": [0.3, 0.5, 0.9],
-          "Position": [75, 2, 0], "Size": [6, 1, 6], "Transparency": 0.5
+          "Position": [
+            -22,
+            12.5,
+            0
+          ],
+          "Size": [
+            10,
+            1,
+            12
+          ]
         }
       }
     },

@@ -37,9 +37,9 @@ local body = Instance.new("TextLabel")
 body.Size = UDim2.new(1, -20, 1, -46)
 body.Position = UDim2.fromOffset(10, 38)
 body.BackgroundTransparency = 1
-body.Text = "Hit the checkpoints in order before the sea takes the ship. "
-	.. "Something is hunting you through the storm — lightning shows you where it is. "
-	.. "The blue portal leads to your hideout."
+body.Text = "Grab salvage crates as you cross the wreck, then reach the gold pad to bank them. "
+	.. "Something hunts you through the storm — being caught spills what you carry. "
+	.. "Spend banked salvage rebuilding your own ship through the blue portal."
 body.Font = Enum.Font.Gotham
 body.TextSize = 15
 body.TextWrapped = true

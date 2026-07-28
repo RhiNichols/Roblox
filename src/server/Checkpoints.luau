@@ -1,5 +1,9 @@
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+-- The course generates the checkpoint pads, so it has to exist before we look for them.
+require(ServerScriptService.Server.Course)
 
 local playerData = {} -- [player] = {index, cframe, runStart, catchesThisRun}
 
@@ -84,12 +88,17 @@ function Checkpoints.GetRespawnCFrame(player)
 	return nil
 end
 
--- Respawn point for a player pulled under by the rising water. Their own checkpoint is
--- used when it is still above the surface; otherwise they are sent to the highest
--- checkpoint that is clear of the water, so a flood can never trap them in a drown loop.
+-- Respawn point for a player pulled under by the rising water.
+--
+-- Only checkpoints AT OR BEHIND the player's own progress are considered. Picking the
+-- highest dry checkpoint outright would mean drowning on stage 1 teleports you to stage 5,
+-- i.e. failure advances the run. If everything they have reached is submerged, this returns
+-- nil and the caller falls back to a normal respawn at the raised start platform.
 function Checkpoints.GetRespawnCFrameAboveWater(player, waterSurfaceY)
 	local clearance = 1
 	local data = playerData[player]
+	local reached = data and data.index or 0
+
 	if data and data.cframe and data.surfaceY and data.surfaceY > waterSurfaceY + clearance then
 		return data.cframe
 	end
@@ -97,8 +106,10 @@ function Checkpoints.GetRespawnCFrameAboveWater(player, waterSurfaceY)
 	local best, bestY = nil, nil
 	for _, entry in checkpoints do
 		local surfaceY = entry.part.Position.Y + entry.part.Size.Y / 2
-		if surfaceY > waterSurfaceY + clearance and (not bestY or surfaceY > bestY) then
-			best, bestY = entry.part, surfaceY
+		if entry.index <= reached and surfaceY > waterSurfaceY + clearance then
+			if not bestY or surfaceY > bestY then
+				best, bestY = entry.part, surfaceY
+			end
 		end
 	end
 

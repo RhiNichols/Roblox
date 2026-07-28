@@ -4,8 +4,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local HideoutItems = require(ReplicatedStorage.Shared.HideoutItems)
-local HideoutData = require(ServerScriptService.Server.HideoutData)
+local PlayerProfile = require(ServerScriptService.Server.PlayerProfile)
+local Salvage = require(ServerScriptService.Server.Salvage)
 local Checkpoints = require(ServerScriptService.Server.Checkpoints)
+local Course = require(ServerScriptService.Server.Course)
 
 local ROOM_SIZE = Vector3.new(24, 0, 24) -- X/Z footprint; Y unused for bounds checks
 local ROOM_SPACING = 60
@@ -13,41 +15,14 @@ local ROOM_ORIGIN_X = -500
 -- Rooms sit well above the ship so the rising water never floods someone mid-decorating.
 local ROOM_ORIGIN_Y = 300
 local DEFAULT_SPAWN_CFRAME = CFrame.new(0, 5, 0)
-local AUTOSAVE_INTERVAL = 60
-local SAVE_DEBOUNCE = 4 -- seconds after a change before writing, so rapid edits batch into one write
 
-local hideoutPortal = Workspace:FindFirstChild("HideoutPortal")
+local hideoutPortal = nil -- built below, at the end of the run
 local remotes = ReplicatedStorage:WaitForChild("HideoutRemotes")
 local placeEvent = remotes:WaitForChild("PlaceItem")
 local removeEvent = remotes:WaitForChild("RemoveItem")
 
-local rooms = {} -- [player] = { origin, folder, floor, placements }
-local dirty = {} -- [player] = true
-local saveQueued = {} -- [player] = true while a debounced save is already pending
+local rooms = {} -- [player] = { origin, folder, placements }
 local nextSlot = 0
-
-local function flushSave(player)
-	local room = rooms[player]
-	if not room or not dirty[player] then
-		return
-	end
-	-- Only clear the dirty flag on a successful write, so a failed save retries on the next flush.
-	if HideoutData.Save(player, room.placements) then
-		dirty[player] = nil
-	end
-end
-
-local function markDirty(player)
-	dirty[player] = true
-	if saveQueued[player] then
-		return
-	end
-	saveQueued[player] = true
-	task.delay(SAVE_DEBOUNCE, function()
-		saveQueued[player] = nil
-		flushSave(player)
-	end)
-end
 
 local function buildRoomGeometry(origin)
 	local folder = Instance.new("Folder")
@@ -123,7 +98,8 @@ local function onPlayerAdded(player)
 	local folder, _floor, returnPad = buildRoomGeometry(origin)
 	folder.Name = player.Name .. "_Hideout"
 
-	local placements = HideoutData.Load(player)
+	local profile = PlayerProfile.WaitFor(player)
+	local placements = profile.placements
 	local room = { origin = origin, folder = folder, placements = placements }
 	rooms[player] = room
 
@@ -149,12 +125,20 @@ local function onPlayerRemoving(player)
 	if not room then
 		return
 	end
-	flushSave(player)
 	room.folder:Destroy()
 	rooms[player] = nil
-	dirty[player] = nil
-	saveQueued[player] = nil
 end
+
+hideoutPortal = Instance.new("Part")
+hideoutPortal.Name = "HideoutPortal"
+hideoutPortal.Anchored = true
+hideoutPortal.CanCollide = false
+hideoutPortal.Size = Vector3.new(8, 1, 10)
+hideoutPortal.Position = Course.EscapePad.Position + Vector3.new(9, 0, 0)
+hideoutPortal.Color = Color3.fromRGB(80, 160, 220)
+hideoutPortal.Transparency = 0.45
+hideoutPortal.Material = Enum.Material.Neon
+hideoutPortal.Parent = Workspace
 
 if hideoutPortal then
 	hideoutPortal.Touched:Connect(function(hit)
@@ -188,9 +172,14 @@ placeEvent.OnServerEvent:Connect(function(player, itemId, worldX, worldZ, rotati
 
 	rotation = (type(rotation) == "number") and (math.floor(rotation / 90) * 90 % 360) or 0
 
+	-- Decor is what salvage is FOR: charge before placing, and bail if they cannot afford it.
+	if not Salvage.Spend(player, itemDef.cost or 0) then
+		return
+	end
+
 	local placement = { itemId = itemId, x = localX, z = localZ, rotation = rotation, itemHeight = itemDef.size.Y }
 	table.insert(room.placements, placement)
-	markDirty(player)
+	PlayerProfile.MarkDirty(player)
 
 	local part = itemInstance(itemDef, placementCFrame(room.origin, placement))
 	part:SetAttribute("PlacementIndex", #room.placements)
@@ -210,8 +199,15 @@ removeEvent.OnServerEvent:Connect(function(player, targetPart)
 		return
 	end
 
+	local removed = room.placements[index]
+	local refundDef = removed and HideoutItems.Get(removed.itemId)
 	table.remove(room.placements, index)
-	markDirty(player)
+	PlayerProfile.MarkDirty(player)
+
+	-- Full refund: rearranging your ship should be free, or players stop decorating.
+	if refundDef then
+		Salvage.Refund(player, refundDef.cost or 0)
+	end
 
 	for _, child in room.folder:GetChildren() do
 		local childIndex = child:GetAttribute("PlacementIndex")
@@ -228,21 +224,5 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerAdded:Connect(onPlayerAdded)
 Players.PlayerRemoving:Connect(onPlayerRemoving)
-
--- Backstop for anything the debounced save missed (e.g. a write that failed and left the flag set).
-task.spawn(function()
-	while true do
-		task.wait(AUTOSAVE_INTERVAL)
-		for player in rooms do
-			flushSave(player)
-		end
-	end
-end)
-
-game:BindToClose(function()
-	for player in rooms do
-		flushSave(player)
-	end
-end)
 
 return true

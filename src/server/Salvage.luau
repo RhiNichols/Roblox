@@ -1,0 +1,208 @@
+-- The earning loop. Crates sit along the run; grabbing one puts it in your HOLD, which is
+-- at risk. Reaching the escape pad BANKS the hold into permanent salvage you spend on your
+-- own ship. Getting caught or drowning spills part of the hold back out.
+--
+-- The risk lives in carrying, not in dying: a bad run still banks something, so a death is
+-- never wasted time. That matters more here than in most obbies -- obby is the worst
+-- retaining genre on Roblox, and "you got nothing for that" is the reason players leave.
+
+local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Course = require(ServerScriptService.Server.Course)
+local PlayerProfile = require(ServerScriptService.Server.PlayerProfile)
+
+local CRATE_VALUE = 4
+local CRATE_RESPAWN = 25 -- seconds before a taken crate returns
+local CATCH_LOSS = 0.4 -- share of the hold spilled when the ghost catches you
+local DROWN_LOSS = 0.25 -- drowning costs less: the flood is the timer, not the punishment
+local ESCAPE_BONUS = 6 -- flat reward for completing a run, so finishing always beats farming
+
+local held = {} -- [player] = salvage carried but not yet banked
+
+local Salvage = {}
+
+-- Replicated so the client HUD can show hold and banked totals without extra remotes.
+local function stateFolder(player)
+	local folder = player:FindFirstChild("SalvageState")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "SalvageState"
+
+		local hold = Instance.new("IntValue")
+		hold.Name = "Hold"
+		hold.Parent = folder
+
+		local banked = Instance.new("IntValue")
+		banked.Name = "Banked"
+		banked.Parent = folder
+
+		folder.Parent = player
+	end
+	return folder
+end
+
+local function syncBanked(player)
+	local profile = PlayerProfile.Get(player)
+	if profile then
+		stateFolder(player).Banked.Value = profile.salvage
+	end
+end
+
+local function setHold(player, amount)
+	held[player] = math.max(0, math.floor(amount))
+	stateFolder(player).Hold.Value = held[player]
+end
+
+function Salvage.GetHold(player)
+	return held[player] or 0
+end
+
+function Salvage.GetBanked(player)
+	local profile = PlayerProfile.Get(player)
+	return profile and profile.salvage or 0
+end
+
+function Salvage.Spend(player, amount)
+	local profile = PlayerProfile.Get(player)
+	if not profile or amount <= 0 or profile.salvage < amount then
+		return false
+	end
+	profile.salvage -= amount
+	PlayerProfile.MarkDirty(player)
+	syncBanked(player)
+	return true
+end
+
+function Salvage.Refund(player, amount)
+	local profile = PlayerProfile.Get(player)
+	if not profile or amount <= 0 then
+		return
+	end
+	profile.salvage += amount
+	PlayerProfile.MarkDirty(player)
+	syncBanked(player)
+end
+
+function Salvage.Bank(player)
+	local profile = PlayerProfile.Get(player)
+	local carrying = held[player] or 0
+	if not profile or carrying <= 0 then
+		return 0
+	end
+
+	local total = carrying + ESCAPE_BONUS
+	profile.salvage += total
+	PlayerProfile.MarkDirty(player)
+
+	setHold(player, 0)
+	syncBanked(player)
+	return total
+end
+
+local function spill(player, fraction)
+	local carrying = held[player] or 0
+	if carrying <= 0 then
+		return
+	end
+	setHold(player, carrying * (1 - fraction))
+end
+
+function Salvage.DropOnCatch(player)
+	spill(player, CATCH_LOSS)
+end
+
+function Salvage.DropOnDrown(player)
+	spill(player, DROWN_LOSS)
+end
+
+-- --- crates -----------------------------------------------------------------
+
+local function makeCrate(spawnMarker)
+	local crate = Instance.new("Part")
+	crate.Name = "SalvageCrate"
+	crate.Anchored = true
+	crate.CanCollide = false
+	crate.Size = Vector3.new(2.2, 2.2, 2.2)
+	crate.Position = spawnMarker.Position
+	crate.Color = Color3.fromRGB(156, 118, 62)
+	crate.Material = Enum.Material.WoodPlanks
+	crate.Parent = Workspace
+
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 205, 120)
+	glow.Range = 12
+	glow.Brightness = 1.4
+	glow.Parent = crate
+
+	-- Spin so it reads as a pickup rather than scenery, in a storm where it is easy to miss.
+	task.spawn(function()
+		local angle = 0
+		while crate.Parent do
+			angle += 0.03
+			crate.CFrame = CFrame.new(spawnMarker.Position) * CFrame.Angles(0, angle, 0.35)
+			task.wait(0.03)
+		end
+	end)
+
+	local taken = false
+	crate.Touched:Connect(function(hit)
+		if taken then
+			return
+		end
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if not player then
+			return
+		end
+
+		taken = true
+		setHold(player, (held[player] or 0) + CRATE_VALUE)
+		crate:Destroy()
+
+		task.delay(CRATE_RESPAWN, function()
+			if spawnMarker.Parent then
+				makeCrate(spawnMarker)
+			end
+		end)
+	end)
+
+	return crate
+end
+
+for _, marker in Course.SalvageSpawns:GetChildren() do
+	if marker.Name == "SalvageSpawn" then
+		makeCrate(marker)
+	end
+end
+
+-- --- escape pad -------------------------------------------------------------
+
+if Course.EscapePad then
+	local banking = {}
+	Course.EscapePad.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if not player or banking[player] then
+			return
+		end
+
+		banking[player] = true
+		task.delay(1, function()
+			banking[player] = nil
+		end)
+
+		Salvage.Bank(player)
+	end)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	held[player] = nil
+end)
+
+Salvage.SyncBanked = syncBanked
+Salvage.ResetHold = function(player)
+	setHold(player, 0)
+end
+
+return Salvage
