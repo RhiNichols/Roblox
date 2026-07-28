@@ -1,4 +1,5 @@
--- The wreck itself: hull, side walkways, railings and masts.
+-- The wreck: hull, hold walls, forecastle and masts. Geometry only -- drowning lives in
+-- Drowning.luau so it can be gated on whether the player is actually out here.
 --
 -- The centre of the ship is an OPEN CARGO HOLD with no floor -- the course crosses it on
 -- platforms, and the sea shows through underneath. That is deliberate: an earlier version
@@ -7,15 +8,6 @@
 -- water fills the hold rather than sloshing over a floor.
 
 local Workspace = game:GetService("Workspace")
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local ServerScriptService = game:GetService("ServerScriptService")
-
-local Checkpoints = require(ServerScriptService.Server.Checkpoints)
-local Salvage = require(ServerScriptService.Server.Salvage)
-local CharacterTeleport = require(ServerScriptService.Server.CharacterTeleport)
-
-local WATER_RESPAWN_COOLDOWN = 1.5
 
 local SHIP_MIN_X = -34
 local SHIP_MAX_X = 262 -- must stay clear of Course.EndX; the run ends at x ~249
@@ -114,46 +106,5 @@ part(
 )
 
 ship.Parent = Workspace
-
--- Going under returns you to your last checkpoint. This is a per-frame height comparison
--- rather than a Touched handler because the ocean is an anchored part moved by tween, and
--- Touched fires unreliably for those -- rising water could sweep straight through a player.
-local ocean = Workspace:FindFirstChild("Ocean")
-if ocean then
-	local lastRespawn = {}
-
-	RunService.Heartbeat:Connect(function()
-		local surfaceY = ocean.Position.Y + ocean.Size.Y / 2
-		local now = os.clock()
-
-		for _, player in Players:GetPlayers() do
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if root and root.Position.Y < surfaceY then
-				if not lastRespawn[player] or now >= lastRespawn[player] then
-					lastRespawn[player] = now + WATER_RESPAWN_COOLDOWN
-
-					Salvage.DropOnDrown(player)
-
-					local respawnCFrame = Checkpoints.GetRespawnCFrameAboveWater(player, surfaceY)
-					if respawnCFrame then
-						CharacterTeleport.To(character, respawnCFrame)
-					else
-						local humanoid = character:FindFirstChildOfClass("Humanoid")
-						if humanoid then
-							humanoid.Health = 0 -- nowhere dry left: fall back to a normal respawn
-						end
-					end
-				end
-			end
-		end
-	end)
-
-	Players.PlayerRemoving:Connect(function(player)
-		lastRespawn[player] = nil
-	end)
-else
-	warn("Ship: no 'Ocean' part in Workspace — water respawn disabled.")
-end
 
 return true
