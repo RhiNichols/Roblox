@@ -1,10 +1,11 @@
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local FOG_COLOR = Color3.fromRGB(120, 130, 140)
-local FOG_START = 20
-local FOG_END = 150
+local FOG_COLOR = Color3.fromRGB(150, 160, 172)
+local FOG_START = 40
+local FOG_END = 260
 local WALK_SPEED_MULTIPLIER = 0.8 -- storm slows everyone by 20%
 
 local RAIN_CENTER = Vector3.new(30, 40, 0) -- roughly above the checkpoint run
@@ -15,16 +16,19 @@ local RAIN_SPEED = NumberRange.new(60, 70)
 
 local LIGHTNING_MIN_INTERVAL = 15
 local LIGHTNING_MAX_INTERVAL = 30
-local LIGHTNING_FLASH_BRIGHTNESS = 4
+local LIGHTNING_FLASH_BRIGHTNESS = 7 -- must clearly out-punch the new base brightness
 local LIGHTNING_FLASH_DURATION = 0.15
 
 local function setupLighting()
 	Lighting.FogColor = FOG_COLOR
 	Lighting.FogStart = FOG_START
 	Lighting.FogEnd = FOG_END
-	Lighting.Ambient = Color3.fromRGB(60, 65, 75)
-	Lighting.Brightness = 1
-	Lighting.ClockTime = 20
+	-- Overcast storm daylight, not night: dark enough to feel threatening, bright
+	-- enough to actually read the platforms and the water line.
+	Lighting.Ambient = Color3.fromRGB(105, 110, 120)
+	Lighting.OutdoorAmbient = Color3.fromRGB(120, 128, 140)
+	Lighting.Brightness = 2
+	Lighting.ClockTime = 15
 end
 
 local function setupRain()
@@ -53,18 +57,13 @@ local function setupRain()
 	emitter.Parent = rainPart
 end
 
+-- Published so BadGuy.luau can reveal itself in step with the flash. The bad guy's own
+-- visibility rules live there; this module only owns the storm.
 local function setupLightning()
-	local badGuy = Workspace:FindFirstChild("BadGuy")
-	local highlight = nil
-	if badGuy then
-		highlight = Instance.new("Highlight")
-		highlight.FillColor = Color3.fromRGB(255, 230, 150)
-		highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
-		highlight.FillTransparency = 0.4
-		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-		highlight.Enabled = false
-		highlight.Parent = badGuy
-	end
+	local flashing = Instance.new("BoolValue")
+	flashing.Name = "LightningFlash"
+	flashing.Value = false
+	flashing.Parent = ReplicatedStorage
 
 	task.spawn(function()
 		while true do
@@ -72,16 +71,12 @@ local function setupLightning()
 
 			local originalBrightness = Lighting.Brightness
 			Lighting.Brightness = LIGHTNING_FLASH_BRIGHTNESS
-			if highlight then
-				highlight.Enabled = true
-			end
+			flashing.Value = true
 
 			task.wait(LIGHTNING_FLASH_DURATION)
 
 			Lighting.Brightness = originalBrightness
-			if highlight then
-				highlight.Enabled = false
-			end
+			flashing.Value = false
 		end
 	end)
 end

@@ -3,12 +3,21 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Checkpoints = require(ServerScriptService.Server.Checkpoints)
 
 local CATCH_RADIUS = 6
 local CATCH_COOLDOWN = 2
 local TRAVEL_SPEED = 12 -- studs per second
+
+-- He hides in the storm rather than in darkness, so the course itself can stay lit.
+-- Beyond FADE_FAR he is all but invisible; inside FADE_NEAR he is clearly readable, so
+-- a catch always comes with warning. Lightning overrides both and reveals him outright.
+local FADE_FAR = 70
+local FADE_NEAR = 16
+local TRANSPARENCY_FAR = 0.94
+local TRANSPARENCY_NEAR = 0.25
 
 local badGuy = Workspace:FindFirstChild("BadGuy")
 local waypointFolder = Workspace:FindFirstChild("BadGuyWaypoints")
@@ -33,6 +42,44 @@ local function setPivot(cframe)
 	else
 		badGuy.CFrame = cframe
 	end
+end
+
+-- Skip writes below a visible threshold: this runs every Heartbeat and each change
+-- replicates to every client.
+local lastTransparency = nil
+local function setTransparency(value)
+	if lastTransparency and math.abs(value - lastTransparency) < 0.02 then
+		return
+	end
+	lastTransparency = value
+
+	if badGuy:IsA("Model") then
+		for _, descendant in badGuy:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				descendant.Transparency = value
+			end
+		end
+	else
+		badGuy.Transparency = value
+	end
+end
+
+local highlight = Instance.new("Highlight")
+highlight.Name = "LightningReveal"
+highlight.FillColor = Color3.fromRGB(255, 230, 150)
+highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+highlight.FillTransparency = 0.4
+highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+highlight.Enabled = false
+highlight.Parent = badGuy
+
+local lightningFlash = ReplicatedStorage:WaitForChild("LightningFlash", 10)
+if lightningFlash then
+	lightningFlash.Changed:Connect(function(isFlashing)
+		highlight.Enabled = isFlashing
+	end)
+else
+	warn("BadGuy: LightningFlash flag missing — the lightning reveal will not fire.")
 end
 
 local function getOrderedWaypoints()
@@ -87,14 +134,19 @@ local cooldowns = {} -- [player] = os.clock() when catchable again
 
 RunService.Heartbeat:Connect(function()
 	local badGuyPosition = getPivot().Position
+	local nearest = math.huge
 
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if root then
+			local distance = (root.Position - badGuyPosition).Magnitude
+			if distance < nearest then
+				nearest = distance
+			end
+
 			local onCooldown = cooldowns[player] and os.clock() < cooldowns[player]
 			if not onCooldown then
-				local distance = (root.Position - badGuyPosition).Magnitude
 				if distance <= CATCH_RADIUS then
 					cooldowns[player] = os.clock() + CATCH_COOLDOWN
 					Checkpoints.RegisterCatch(player)
@@ -111,6 +163,14 @@ RunService.Heartbeat:Connect(function()
 				end
 			end
 		end
+	end
+
+	-- Fade him in as the closest player approaches; lightning reveals him outright.
+	if lightningFlash and lightningFlash.Value then
+		setTransparency(0)
+	else
+		local alpha = math.clamp((nearest - FADE_NEAR) / (FADE_FAR - FADE_NEAR), 0, 1)
+		setTransparency(TRANSPARENCY_NEAR + (TRANSPARENCY_FAR - TRANSPARENCY_NEAR) * alpha)
 	end
 end)
 

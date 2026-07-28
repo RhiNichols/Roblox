@@ -37,8 +37,9 @@ local body = Instance.new("TextLabel")
 body.Size = UDim2.new(1, -20, 1, -46)
 body.Position = UDim2.fromOffset(10, 38)
 body.BackgroundTransparency = 1
-body.Text = "Hit the checkpoints in order. Avoid the Bad Guy — getting caught sends you back. "
-	.. "Find the blue portal to decorate your hideout."
+body.Text = "Hit the checkpoints in order before the sea takes the ship. "
+	.. "Something is hunting you through the storm — lightning shows you where it is. "
+	.. "The blue portal leads to your hideout."
 body.Font = Enum.Font.Gotham
 body.TextSize = 15
 body.TextWrapped = true
