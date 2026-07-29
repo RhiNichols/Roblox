@@ -125,7 +125,28 @@ function PlayerProfile.MarkDirty(player)
 	end)
 end
 
+-- Hooks that must run while the profile is still alive.
+--
+-- A sibling PlayerRemoving handler cannot be used for this. Release is itself bound to
+-- PlayerRemoving and nils the profile, and handlers fire in connect order -- which is
+-- require order -- so anything registered later would write into a nil profile and fail
+-- silently. Running them inside Release removes the ordering question entirely.
+local beforeRelease = {}
+
+function PlayerProfile.OnBeforeRelease(fn)
+	table.insert(beforeRelease, fn)
+end
+
 function PlayerProfile.Release(player)
+	if profiles[player] then
+		for _, fn in beforeRelease do
+			local ok, err = pcall(fn, player)
+			if not ok then
+				warn("PlayerProfile: before-release hook failed for " .. player.Name .. ": " .. tostring(err))
+			end
+		end
+	end
+
 	PlayerProfile.Flush(player)
 	profiles[player] = nil
 	dirty[player] = nil

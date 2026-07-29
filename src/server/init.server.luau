@@ -14,6 +14,7 @@ require(ServerScriptService.Server.RisingWater)
 require(ServerScriptService.Server.Weather)
 require(ServerScriptService.Server.BadGuy)
 require(ServerScriptService.Server.PlayerShip)
+require(ServerScriptService.Server.Transit)
 require(ServerScriptService.Server.Decor)
 require(ServerScriptService.Server.Drowning)
 

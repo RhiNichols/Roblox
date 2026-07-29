@@ -5,6 +5,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 -- The course generates the checkpoint pads, so it has to exist before we look for them.
 require(ServerScriptService.Server.Course)
 local CharacterTeleport = require(ServerScriptService.Server.CharacterTeleport)
+local RunState = require(ServerScriptService.Server.RunState)
+local PlayerShip = require(ServerScriptService.Server.PlayerShip)
 
 local playerData = {} -- [player] = {index, cframe, runStart, catchesThisRun}
 
@@ -120,6 +122,20 @@ function Checkpoints.GetRespawnCFrameAboveWater(player, waterSurfaceY)
 	return nil
 end
 
+-- Clears run progress so the next dive starts from Checkpoint 1.
+--
+-- Without this, a player returning to the wreck keeps data.index from their last run. The
+-- in-order guard then rejects Checkpoint 1 (1 ~= 8 + 1) and every checkpoint after it, so
+-- they would run the whole course with no checkpoints registering and no way to notice why.
+function Checkpoints.Reset(player)
+	local data = ensurePlayerData(player)
+	data.index = 0
+	data.cframe = nil
+	data.surfaceY = nil
+	data.runStart = nil
+	data.catchesThisRun = 0
+end
+
 function Checkpoints.RegisterCatch(player)
 	local data = ensurePlayerData(player)
 	data.catchesThisRun += 1
@@ -142,6 +158,20 @@ end
 -- sent the player back to the start of the run. Restoring the checkpoint here covers every
 -- cause of death at once rather than patching each one.
 local function onCharacterAdded(player, character)
+	-- Dying at home must return you home. Without this branch the stored checkpoint would
+	-- drag a player who is safely on their own deck back out to the wreck.
+	if not RunState.IsInWreck(player) then
+		if not character:FindFirstChild("HumanoidRootPart") then
+			character:WaitForChild("HumanoidRootPart", 5)
+		end
+		task.wait()
+		local home = PlayerShip.GetSpawnCFrame(player)
+		if home and character.Parent then
+			CharacterTeleport.To(character, home)
+		end
+		return
+	end
+
 	local data = playerData[player]
 	if not data or not data.cframe then
 		return -- never reached a checkpoint: the default spawn is correct

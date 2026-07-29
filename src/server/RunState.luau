@@ -10,12 +10,12 @@ local RunState = {}
 
 local runs = {} -- [player] = { startedAt, reason }
 
--- Default is TRUE while traversal still starts everyone at the wreck. Step 4 inverts this,
--- once players spawn on their ship and dive deliberately. Getting this backwards is silent
--- and severe in both directions: default false and nobody ever drowns, so the water cycle
--- quietly becomes scenery; default true after the inversion and players drown on their own
--- deck while decorating.
-local DEFAULT_IN_WRECK = true
+-- Now FALSE: players live on their ship and enter the wreck deliberately via the dive pad,
+-- so being out there is an explicit state rather than the default. Getting this backwards
+-- is silent and severe in both directions -- true here and players drown on their own deck
+-- while decorating; false before traversal was inverted and nobody would ever drown at all,
+-- quietly turning the water cycle into scenery.
+local DEFAULT_IN_WRECK = false
 
 function RunState.Begin(player)
 	runs[player] = { startedAt = os.clock() }

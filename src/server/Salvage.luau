@@ -16,6 +16,7 @@ local PlayerProfile = require(ServerScriptService.Server.PlayerProfile)
 
 local CRATE_VALUE = 4
 local CRATE_RESPAWN = 25 -- seconds before a taken crate returns
+local QUIT_BANK_SHARE = 0.5 -- share of the hold banked if they leave mid-run
 local CATCH_LOSS = 0.4 -- share of the hold spilled when the ghost catches you
 local DROWN_LOSS = 0.25 -- drowning costs less: the flood is the timer, not the punishment
 local ESCAPE_BONUS = 6 -- flat reward for completing a run, so finishing always beats farming
@@ -113,20 +114,27 @@ function Salvage.Bank(player)
 	return total
 end
 
-local function spill(player, fraction)
+local runFeedback = ReplicatedStorage:WaitForChild("RunFeedback")
+
+local function spill(player, fraction, kind)
 	local carrying = held[player] or 0
-	if carrying <= 0 then
-		return
-	end
-	setHold(player, carrying * (1 - fraction))
+	local kept = math.floor(carrying * (1 - fraction))
+	setHold(player, kept)
+
+	runFeedback:FireClient(player, {
+		kind = kind,
+		kept = kept,
+		lost = carrying - kept,
+		banked = Salvage.GetBanked(player),
+	})
 end
 
 function Salvage.DropOnCatch(player)
-	spill(player, CATCH_LOSS)
+	spill(player, CATCH_LOSS, "caught")
 end
 
 function Salvage.DropOnDrown(player)
-	spill(player, DROWN_LOSS)
+	spill(player, DROWN_LOSS, "drowned")
 end
 
 -- --- crates -----------------------------------------------------------------
@@ -231,6 +239,25 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	held[player] = nil
 end)
+
+-- Leaving mid-run banks half the hold rather than losing all of it. A crash and a
+-- deliberate quit are indistinguishable to the player, and "I crashed and lost everything"
+-- is the kind of thing that earns one-star reviews. No escape bonus: they did not escape.
+function Salvage.BankOnQuit(player)
+	local profile = PlayerProfile.Get(player)
+	local carrying = held[player] or 0
+	if not profile or carrying <= 0 then
+		return 0
+	end
+
+	local rescued = math.floor(carrying * QUIT_BANK_SHARE)
+	if rescued > 0 then
+		profile.salvage += rescued
+		PlayerProfile.MarkDirty(player)
+	end
+	held[player] = 0
+	return rescued
+end
 
 Salvage.SyncBanked = syncBanked
 Salvage.ResetHold = function(player)

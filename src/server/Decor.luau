@@ -16,11 +16,8 @@ local ShipTiers = require(ReplicatedStorage.Shared.ShipTiers)
 local PlayerProfile = require(ServerScriptService.Server.PlayerProfile)
 local Salvage = require(ServerScriptService.Server.Salvage)
 local PlayerShip = require(ServerScriptService.Server.PlayerShip)
-local Checkpoints = require(ServerScriptService.Server.Checkpoints)
+local Transit = require(ServerScriptService.Server.Transit)
 local CharacterTeleport = require(ServerScriptService.Server.CharacterTeleport)
-local Course = require(ServerScriptService.Server.Course)
-
-local DEFAULT_SPAWN_CFRAME = CFrame.new(0, 5, 0)
 
 local remotes = ReplicatedStorage:WaitForChild("HideoutRemotes")
 local placeEvent = remotes:WaitForChild("PlaceItem")
@@ -154,64 +151,44 @@ removeEvent.OnServerEvent:Connect(function(player, targetPart)
 	targetPart:Destroy()
 end)
 
--- Traversal is still the old escape-pad portal in this step; step 4 inverts it.
-local hideoutPortal = Instance.new("Part")
-hideoutPortal.Name = "HideoutPortal"
-hideoutPortal.Anchored = true
-hideoutPortal.CanCollide = false
-hideoutPortal.Size = Vector3.new(8, 1, 10)
-hideoutPortal.Position = Course.EscapePad.Position + Vector3.new(9, 0, 0)
-hideoutPortal.Color = Color3.fromRGB(80, 160, 220)
-hideoutPortal.Transparency = 0.45
-hideoutPortal.Material = Enum.Material.Neon
-hideoutPortal.Parent = Workspace
+-- Builds the player's ship, its dive pad, and routes them to wherever they belong.
+--
+-- First-timers open at the wreck mid-run: action before ownership, so their first minute is
+-- the chase rather than an empty deck they have no reason to care about yet. Returning
+-- players arrive home, standing inside their own unfinished ship.
+local function setUpPlayer(player)
+	onPlayerAdded(player)
+	Transit.BuildDivePad(player)
 
-hideoutPortal.Touched:Connect(function(hit)
-	local character = hit.Parent
-	local player = Players:GetPlayerFromCharacter(character)
-	local spawnCFrame = player and PlayerShip.GetSpawnCFrame(player)
-	if spawnCFrame then
-		CharacterTeleport.To(character, spawnCFrame)
-	end
-end)
-
--- Return pad on the ship deck, sending the player back to the wreck.
-local function buildReturnPad(player)
-	local ship = PlayerShip.Get(player)
-	if not ship then
+	local profile = PlayerProfile.Get(player)
+	if not profile then
 		return
 	end
-	local pad = Instance.new("Part")
-	pad.Name = "ReturnPad"
-	pad.Anchored = true
-	pad.CanCollide = false
-	pad.Size = Vector3.new(6, 1, 6)
-	pad.Position = ship.origin + Vector3.new(10, 0.6, 0)
-	pad.Color = Color3.fromRGB(230, 170, 90)
-	pad.Transparency = 0.4
-	pad.Material = Enum.Material.Neon
-	pad.Parent = ship.root
 
-	pad.Touched:Connect(function(hit)
-		local character = hit.Parent
-		if Players:GetPlayerFromCharacter(character) ~= player then
-			return
+	local character = player.Character or player.CharacterAdded:Wait()
+	if not character:FindFirstChild("HumanoidRootPart") then
+		character:WaitForChild("HumanoidRootPart", 5)
+	end
+	task.wait()
+	if not character.Parent then
+		return
+	end
+
+	if profile.firstRunDone then
+		local home = PlayerShip.GetSpawnCFrame(player)
+		if home then
+			CharacterTeleport.To(character, home)
 		end
-		CharacterTeleport.To(character, Checkpoints.GetRespawnCFrame(player) or DEFAULT_SPAWN_CFRAME)
-	end)
+	else
+		Transit.SendToWreck(player)
+	end
 end
 
 for _, player in Players:GetPlayers() do
-	task.spawn(function()
-		onPlayerAdded(player)
-		buildReturnPad(player)
-	end)
+	task.spawn(setUpPlayer, player)
 end
 Players.PlayerAdded:Connect(function(player)
-	task.spawn(function()
-		onPlayerAdded(player)
-		buildReturnPad(player)
-	end)
+	task.spawn(setUpPlayer, player)
 end)
 Players.PlayerRemoving:Connect(onPlayerRemoving)
 

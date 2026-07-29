@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Checkpoints = require(ServerScriptService.Server.Checkpoints)
 local Course = require(ServerScriptService.Server.Course)
 local Salvage = require(ServerScriptService.Server.Salvage)
+local RunState = require(ServerScriptService.Server.RunState)
 
 local PLAYER_SPEED = 16 -- must match Weather.STORM_WALK_SPEED
 
@@ -104,7 +105,10 @@ local function pickTarget()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if root and humanoid and humanoid.Health > 0 and root.Position.X > bestX then
+		-- Only players actually out on the wreck are valid prey. Without this he picks
+		-- whoever is furthest along in world X -- which, once ships sit far out on the
+		-- ocean, means gliding off to catch someone mid-decorating at home.
+		if root and humanoid and humanoid.Health > 0 and RunState.IsInWreck(player) and root.Position.X > bestX then
 			best, bestX = player, root.Position.X
 		end
 	end
